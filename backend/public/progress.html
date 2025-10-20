@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSE Message ID Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            margin-bottom: 20px;
+        }
+        input, button {
+            padding: 10px;
+            margin: 5px;
+        }
+        #messageInput {
+            width: 300px;
+        }
+        .message-item {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+        .message-id {
+            font-family: monospace;
+            background-color: #e9e9e9;
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+        .stream-output {
+            background-color: #f0f0f0;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 3px;
+            min-height: 20px;
+            font-family: monospace;
+        }
+        .status {
+            font-size: 0.9em;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <h1>SSE with Message ID Demo</h1>
+    
+    <div class="container">
+        <input type="text" id="messageInput" placeholder="Enter your message">
+        <button onclick="sendMessage()">Send Message</button>
+    </div>
+    
+    <div id="messages"></div>
+
+    <script>
+        const API_BASE = 'http://localhost:4400';
+        
+        async function sendMessage() {
+            const messageInput = document.getElementById('messageInput');
+            const message = messageInput.value.trim();
+            
+            if (!message) {
+                alert('Please enter a message');
+                return;
+            }
+            
+            try {
+                // Send the message and get a message ID
+                const response = await fetch(`${API_BASE}/send`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message })
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    // Clear input
+                    messageInput.value = '';
+                    
+                    // Create UI for this message
+                    createMessageUI(result.messageId, message);
+                    
+                    // Start streaming for this message ID
+                    startStream(result.messageId);
+                } else {
+                    alert('Error sending message');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error sending message');
+            }
+        }
+        
+        function createMessageUI(messageId, message) {
+            const messagesDiv = document.getElementById('messages');
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message-item';
+            messageDiv.id = `message-${messageId}`;
+            
+            messageDiv.innerHTML = `
+                <div><strong>Message:</strong> ${message}</div>
+                <div><strong>ID:</strong> <span class="message-id">${messageId}</span></div>
+                <div class="stream-output" id="stream-${messageId}"></div>
+            `;
+            
+            messagesDiv.appendChild(messageDiv);
+        }
+        
+        function startStream(messageId) {
+            const streamDiv = document.getElementById(`stream-${messageId}`);
+            
+            const eventSource = new EventSource(`${API_BASE}/stream/progress/${messageId}`);
+            
+            eventSource.onopen = function(event) {
+                console.log('Stream opened:', event);
+            };
+            
+            eventSource.onmessage = function(event) {
+                console.log('Received message:', event);
+                try {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.completed) {
+                        streamDiv.textContent = data.chunk;
+                        eventSource.close();
+                    } else {
+                        streamDiv.textContent = data.chunk;
+                    }
+                } catch (error) {
+                    console.error('Error parsing stream data:', error);
+                }
+            };
+            
+            eventSource.onerror = function(event) {
+                console.error('Stream error:', event);
+                streamDiv.textContent = 'Failed to process content.';
+                eventSource.close();
+            };
+        }
+        
+        // Allow Enter key to send message
+        document.getElementById('messageInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
