@@ -130,10 +130,8 @@ app.get('/stream/progress/:messageId', async (req, res) => {
       `data: ${JSON.stringify({
         messageId,
         type: 'progress',
-        completed: j===100,
+        completed: false,
         chunk: `Processing request ${j}%`,
-        position: j,
-        total: message.length
       })}\n\n`
     )
 
@@ -147,10 +145,8 @@ app.get('/stream/progress/:messageId', async (req, res) => {
       `data: ${JSON.stringify({
         messageId,
         type: 'result',
-        completed: k===messageArray.length - 1,
+        completed: k === messageArray.length -1,
         chunk: `${messageArray[k]} `,
-        position: k,
-        total: message.length
       })}\n\n`
     )
 

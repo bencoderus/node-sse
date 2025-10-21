@@ -127,6 +127,8 @@
         }
 
         function startStream(messageId) {
+            let progressMessage = ''
+            let resultMessage = '';
             const streamDiv = document.getElementById(`stream-${messageId}`);
 
             const eventSource = new EventSource(`${API_BASE}/stream/progress/${messageId}`);
@@ -141,15 +143,13 @@
                     const data = JSON.parse(event.data);
 
                     if (data.type === 'progress') {
-
+                        progressMessage = data.chunk
                         streamDiv.textContent = data.chunk;
                     } else {
-                        if (data.position === 1) {
-                            streamDiv.textContent = '';
-                        }
-                        streamDiv.textContent += data.chunk;
+                        resultMessage += data.chunk
                         data.completed && eventSource.close();
                     }
+                    streamDiv.textContent = resultMessage.length > 0 ? resultMessage : progressMessage
                 } catch (error) {
                     console.error('Error parsing stream data:', error);
                 }
