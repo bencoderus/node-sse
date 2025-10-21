@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { randomUUID } from 'crypto'
+import { type } from 'os'
 
 const app = express()
 
@@ -128,13 +129,32 @@ app.get('/stream/progress/:messageId', async (req, res) => {
     res.write(
       `data: ${JSON.stringify({
         messageId,
-        completed: false,
-        chunk: `Processing chunk ${j}%`,
+        type: 'progress',
+        completed: j===100,
+        chunk: `Processing request ${j}%`,
+        position: j,
         total: message.length
       })}\n\n`
     )
 
-    await sleep(500)
+    await sleep(100)
+  }
+
+  const messageArray = message.split(' ')
+
+  for (let k = 0; k < messageArray.length; k++) {
+    res.write(
+      `data: ${JSON.stringify({
+        messageId,
+        type: 'result',
+        completed: k===messageArray.length - 1,
+        chunk: `${messageArray[k]} `,
+        position: k,
+        total: message.length
+      })}\n\n`
+    )
+
+    await sleep(200)
   }
 
   res.write(
@@ -145,6 +165,8 @@ app.get('/stream/progress/:messageId', async (req, res) => {
       total: message.length
     })}\n\n`
   )
+
+  res.end()
 
   req.on('close', () => {
     console.log(`Client disconnected from stream: ${messageId}`)
